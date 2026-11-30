@@ -1,13 +1,26 @@
-"""The server: relays the live video from the edge device to the browsers."""
+"""The server: hosts the dashboard and relays the edge device's live video to it."""
 
 import asyncio
+from pathlib import Path
 
 from fastapi import FastAPI, WebSocket
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from viewer import Viewer
 
+DASHBOARD_DIR = Path(__file__).parent / "dashboard"
+
 app = FastAPI()
 viewers: set[Viewer] = set()
+# Serves the dashboard's files, like /dashboard/style.css.
+app.mount("/dashboard", StaticFiles(directory=DASHBOARD_DIR))
+
+
+@app.get("/")
+async def dashboard() -> FileResponse:
+    """Send the dashboard page to the browser."""
+    return FileResponse(DASHBOARD_DIR / "index.html")
 
 
 @app.websocket("/edge")
