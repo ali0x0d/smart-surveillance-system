@@ -116,6 +116,9 @@ def main() -> None:
     no_screen = sys.platform == "linux" and not os.environ.get("DISPLAY")
     if args.action in (None, "preview") and no_screen:
         parser.error("no screen to show the video on; use picture or video instead")
+    # The headless OpenCV, from requirements.txt, can't open windows.
+    if args.action in (None, "preview") and not cv2.currentUIFramework():
+        parser.error("this OpenCV can't open windows; install requirements-desktop.txt")
     if args.action == "video" and args.seconds <= 0:
         video.error("seconds must be more than 0")
 

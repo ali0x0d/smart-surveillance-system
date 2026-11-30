@@ -1,0 +1,5 @@
+# Instead of requirements.txt on devices with a desktop, for camera.py's preview.
+# A venv can have only one OpenCV package, so uninstall opencv-python-headless first.
+opencv-python==5.1.0.95
+python-dotenv==1.2.4
+websockets==17.4
