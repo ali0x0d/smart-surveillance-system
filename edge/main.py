@@ -3,7 +3,7 @@
     python main.py
 
 The settings are read from .env next to this file; .env.example lists them.
-Without .env, it streams to the server on this computer.
+Without .env, it streams camera 0 to the server on this computer.
 """
 
 import os
@@ -31,8 +31,9 @@ def to_jpeg(frame, quality: int) -> bytes:
 def main() -> None:
     load_dotenv(ENV_FILE)
     address = os.environ.get("SERVER_ADDRESS", "localhost:8000")
+    camera_source = os.environ.get("CAMERA", "0")
 
-    camera = Camera()
+    camera = Camera(camera_source)
     # JPEG is already compressed, so compressing it again would only cost CPU time.
     stream = Stream(f"ws://{address}/edge", retry_seconds=RETRY_SECONDS, compress=False)
     try:

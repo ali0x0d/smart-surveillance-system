@@ -16,6 +16,7 @@ Run it to try the camera:
     python camera.py video               # record a 5-second video to video.mp4
     python camera.py video 10            # record a 10-second video to video.mp4
     python camera.py video 10 clip.mp4   # record a 10-second video to clip.mp4
+    python camera.py --camera 1 picture  # take a picture with camera 1
 """
 
 import argparse
@@ -29,6 +30,8 @@ import cv2
 class Camera:
     def __init__(self, source: int | str = 0):
         """Open a camera by index (0, 1, ...) or by device path."""
+        if isinstance(source, str) and source.isdigit():
+            source = int(source)  # "1" from .env or the command line means camera 1.
         self._capture = cv2.VideoCapture(source)
         if not self._capture.isOpened():
             raise RuntimeError(f"Could not open camera {source!r}")
@@ -95,6 +98,9 @@ class Camera:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Try the camera.")
+    parser.add_argument(
+        "--camera", default="0", help="camera number or device path (default: 0)"
+    )
     actions = parser.add_subparsers(dest="action")
     actions.add_parser("preview", help="show the live video in a window (default)")
     picture = actions.add_parser("picture", help="take a picture")
@@ -122,7 +128,7 @@ def main() -> None:
     if args.action == "video" and args.seconds <= 0:
         video.error("seconds must be more than 0")
 
-    camera = Camera()
+    camera = Camera(args.camera)
     try:
         if args.action == "picture":
             camera.take_picture(args.file)
