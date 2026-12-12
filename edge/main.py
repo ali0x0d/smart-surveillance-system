@@ -2,6 +2,7 @@
 
     python main.py
 
+It also watches the video for motion, and prints when motion starts and stops.
 The settings are read from .env next to this file; .env.example lists them.
 Without .env, it streams camera 0 to the server on this computer.
 """
@@ -14,6 +15,7 @@ from dotenv import load_dotenv
 
 from camera import Camera
 from stream import Stream
+from vision.motion import MotionDetector
 
 ENV_FILE = Path(__file__).parent / ".env"
 JPEG_QUALITY = 80  # Lower means less data to send, but a blurrier picture.
@@ -34,11 +36,17 @@ def main() -> None:
     camera_source = os.environ.get("CAMERA", "0")
 
     camera = Camera(camera_source)
+    motion = MotionDetector()
     # JPEG is already compressed, so compressing it again would only cost CPU time.
     stream = Stream(f"ws://{address}/edge", retry_seconds=RETRY_SECONDS, compress=False)
+    was_moving = False
     try:
         while True:
             frame = camera.read()
+            moving = motion.detect(frame)
+            if moving != was_moving:
+                was_moving = moving
+                print("Motion started" if moving else "Motion stopped")
             stream.send(to_jpeg(frame, JPEG_QUALITY))
     except KeyboardInterrupt:
         pass  # Stop quietly on Ctrl+C.
