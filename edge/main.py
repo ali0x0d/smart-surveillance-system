@@ -2,11 +2,13 @@
 
     python main.py
 
-It also watches the video for motion, and prints when motion starts and stops.
+It also watches the video for motion: it prints when motion starts and stops,
+and sends each frame with a box around each area that moved.
 The settings are read from .env next to this file; .env.example lists them.
 Without .env, it streams camera 0 to the server on this computer.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -15,7 +17,7 @@ from dotenv import load_dotenv
 
 from camera import Camera
 from stream import Stream
-from vision.motion import MotionDetector
+from vision.motion import Box, MotionDetector
 
 ENV_FILE = Path(__file__).parent / ".env"
 JPEG_QUALITY = 80  # Lower means less data to send, but a blurrier picture.
@@ -28,6 +30,16 @@ def to_jpeg(frame, quality: int) -> bytes:
     if not ok:
         raise RuntimeError("Could not encode the frame as JPEG")
     return buffer.tobytes()
+
+
+def to_message(jpeg: bytes, boxes: list[Box]) -> bytes:
+    """Pack a frame's JPEG and its boxes into one message for the server.
+
+    The message is the header's length (4 bytes, big-endian), the header as JSON,
+    like {"boxes": [[x, y, width, height]]}, and then the JPEG. live.js unpacks it.
+    """
+    header = json.dumps({"boxes": boxes}).encode()
+    return len(header).to_bytes(4, "big") + header + jpeg
 
 
 def main() -> None:
@@ -43,11 +55,12 @@ def main() -> None:
     try:
         while True:
             frame = camera.read()
-            moving = motion.detect(frame)
+            boxes = motion.detect(frame)
+            moving = len(boxes) > 0
             if moving != was_moving:
                 was_moving = moving
                 print("Motion started" if moving else "Motion stopped")
-            stream.send(to_jpeg(frame, JPEG_QUALITY))
+            stream.send(to_message(to_jpeg(frame, JPEG_QUALITY), boxes))
     except KeyboardInterrupt:
         pass  # Stop quietly on Ctrl+C.
     finally:

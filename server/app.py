@@ -25,7 +25,7 @@ async def dashboard() -> FileResponse:
 
 @app.websocket("/edge")
 async def edge(websocket: WebSocket) -> None:
-    """Receive JPEG frames from the edge device and pass them to the viewers."""
+    """Pass each frame from the edge device, with its boxes, to the viewers."""
     await websocket.accept()
     # One message is one frame. The loop ends when the edge device disconnects.
     async for frame in websocket.iter_bytes():
