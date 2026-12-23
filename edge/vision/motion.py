@@ -10,11 +10,11 @@ Example:
 
 import cv2
 
+from vision.box import Box
+
 BLUR = 15  # Blur size in pixels (odd), so camera noise doesn't count as motion.
 THRESHOLD = 25  # How much a pixel must change, from 0 to 255, to count as changed.
 MIN_AREA_PERCENT = 0.03  # How much of the picture must change to count as motion.
-
-Box = tuple[int, int, int, int]  # x, y, width, height, in the frame's pixels
 
 
 class MotionDetector:

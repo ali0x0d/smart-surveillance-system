@@ -1,8 +1,9 @@
-// The live video: draws the camera's frames from the server on the page,
-// with a box around each area where the edge device found motion.
+// The live video: draws the camera's frames from the server on the page, with a
+// box around each area that moved and each person that the edge device found.
 
 const RETRY_SECONDS = 1;
-const BOX_COLOR = "#ffd60a"; // Yellow stands out on most scenes.
+const MOTION_COLOR = "#ffd60a"; // Yellow stands out on most scenes.
+const PERSON_COLOR = "#0a84ff"; // Blue stands out from the yellow.
 const BOX_WIDTH = 2; // In the video's pixels.
 
 /** A canvas that shows the live video. */
@@ -41,7 +42,7 @@ class LiveView {
       while (this.#newest) {
         const message = this.#newest;
         this.#newest = null;
-        const { jpeg, boxes } = await unpack(message);
+        const { jpeg, motion, people } = await unpack(message);
         const image = await createImageBitmap(jpeg);
         if (this.#canvas.width !== image.width || this.#canvas.height !== image.height) {
           this.#canvas.width = image.width;
@@ -51,7 +52,8 @@ class LiveView {
         }
         this.#context.drawImage(image, 0, 0);
         image.close();
-        this.#drawBoxes(boxes);
+        this.#drawBoxes(motion, MOTION_COLOR);
+        this.#drawBoxes(people, PERSON_COLOR); // Last, so people are on top.
       }
     } finally {
       // Also after an error, so the next frame still gets drawn.
@@ -59,10 +61,10 @@ class LiveView {
     }
   }
 
-  /** Draws a box around each area where motion was found. */
-  #drawBoxes(boxes) {
+  /** Draws the outline of each box. */
+  #drawBoxes(boxes, color) {
     // Set every time, because resizing the canvas resets them.
-    this.#context.strokeStyle = BOX_COLOR;
+    this.#context.strokeStyle = color;
     this.#context.lineWidth = BOX_WIDTH;
     for (const [x, y, width, height] of boxes) {
       this.#context.strokeRect(x, y, width, height);
@@ -77,8 +79,8 @@ class LiveView {
  */
 async function unpack(message) {
   const length = new DataView(await message.slice(0, 4).arrayBuffer()).getUint32(0);
-  const header = JSON.parse(await message.slice(4, 4 + length).text());
-  return { jpeg: message.slice(4 + length), boxes: header.boxes };
+  const { motion, people } = JSON.parse(await message.slice(4, 4 + length).text());
+  return { jpeg: message.slice(4 + length), motion, people };
 }
 
 new LiveView(document.getElementById("video")).connect();
