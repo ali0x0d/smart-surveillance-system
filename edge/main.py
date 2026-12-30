@@ -2,9 +2,9 @@
 
     python main.py
 
-It also watches the video for motion and people: it prints when motion starts
-and stops, and sends each frame with a box around each area that moved and
-around each person.
+It also watches the video for motion, people and faces: it prints when motion
+starts and stops, and sends each frame with a box around each area that moved,
+each person and each face.
 The settings are read from .env next to this file; .env.example lists them.
 Without .env, it streams camera 0 to the server on this computer.
 """
@@ -21,6 +21,7 @@ from stream import Stream
 from vision.box import Box
 from vision.motion import MotionDetector
 from vision.person import PersonDetector
+from vision.face import FaceDetector
 
 ENV_FILE = Path(__file__).parent / ".env"
 JPEG_QUALITY = 80  # Lower means less data to send, but a blurrier picture.
@@ -35,14 +36,16 @@ def to_jpeg(frame, quality: int) -> bytes:
     return buffer.tobytes()
 
 
-def to_message(jpeg: bytes, motion: list[Box], people: list[Box]) -> bytes:
+def to_message(
+    jpeg: bytes, motion: list[Box], people: list[Box], faces: list[Box]
+) -> bytes:
     """Pack a frame's JPEG and its boxes into one message for the server.
 
     The message is the header's length (4 bytes, big-endian), the header as JSON,
-    like {"motion": [[x, y, width, height]], "people": []}, and then the JPEG.
-    live.js unpacks it.
+    like {"motion": [[x, y, width, height]], "people": [], "faces": []}, and then
+    the JPEG. live.js unpacks it.
     """
-    header = json.dumps({"motion": motion, "people": people}).encode()
+    header = json.dumps({"motion": motion, "people": people, "faces": faces}).encode()
     return len(header).to_bytes(4, "big") + header + jpeg
 
 
@@ -54,6 +57,7 @@ def main() -> None:
     camera = Camera(camera_source)
     motion = MotionDetector()
     person = PersonDetector()
+    face = FaceDetector()
     # JPEG is already compressed, so compressing it again would only cost CPU time.
     stream = Stream(f"ws://{address}/edge", retry_seconds=RETRY_SECONDS, compress=False)
     was_moving = False
@@ -62,12 +66,13 @@ def main() -> None:
             frame = camera.read()
             motion_boxes = motion.detect(frame)
             person_boxes = person.detect(frame)
+            face_boxes = face.detect(frame)
             moving = len(motion_boxes) > 0
             if moving != was_moving:
                 was_moving = moving
                 print("Motion started" if moving else "Motion stopped")
             jpeg = to_jpeg(frame, JPEG_QUALITY)
-            stream.send(to_message(jpeg, motion_boxes, person_boxes))
+            stream.send(to_message(jpeg, motion_boxes, person_boxes, face_boxes))
     except KeyboardInterrupt:
         pass  # Stop quietly on Ctrl+C.
     finally:
